@@ -119,6 +119,7 @@ names/
 /docs/
 /tests/*
 !/tests/test_bcpack_synthetic_v1.py
+!/tests/test_radio_rule_inspection.py
 !/tests/data/
 /tests/data/*
 !/tests/data/bcpack_synthetic_v1/

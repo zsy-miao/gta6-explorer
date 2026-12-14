@@ -166,7 +166,7 @@ def parse(data, root_keys, *, curve_sources=(), max_nodes=1000000, max_depth=64,
         nodes[key] = node
         counts['kind_'+str(kind)]+=1
         visiting.add(key)
-        if kind not in (5,30,31,33,35,36,38,39,49,196) or span<8 or span%4:
+        if kind not in (5,30,31,33,35,36,37,38,39,49,196) or span<8 or span%4:
             visiting.remove(key)
             counts['unsupported_expressions']+=1
             return key
@@ -237,14 +237,19 @@ def parse(data, root_keys, *, curve_sources=(), max_nodes=1000000, max_depth=64,
             node.update(status='decoded_structure',layout='selector_factor_lists',entries=rows)
         elif kind==196:
             node.update(status='opaque_runtime_predicate',opaque_sha256=hashlib.sha256(data[at:at+span]).hexdigest())
+            if (span==12 and raw_type==0xaaaaaac4 and _u32(data,at+4)==0xaa
+                    and _u32(data,at+8)==0 and not fields):
+                node.update(layout='empty_context_flag_predicate',
+                    predicate_control='any_context_flags_low2_equal_3',
+                    context_meaning='unknown; live context rows must be supplied')
             counts['opaque_predicates']+=1
             visiting.remove(key)
             return key
         else:
-            spans={5:20,33:12,35:16,36:16,38:16,39:12,49:20}
-            allowed={5:(0xaaaaaa05,),33:(0xaaaaa821,0xaaaaaa21),
+            spans={5:20,33:12,35:16,36:16,37:16,38:16,39:12,49:20}
+            allowed={5:(0xaaaaaa05,),33:(0xaaaaa821,0xaaaaa921,0xaaaaaa21),
                 35:(0xaaaaa823,0xaaaaa923),36:(0xaaaaa824,0xaaaaa924),
-                38:(0xaaaaa826,),39:(0xaaaaa827,),49:(0xaaaaa831,)}
+                37:(0xaaaaa825,),38:(0xaaaaa826,),39:(0xaaaaa827,),49:(0xaaaaa831,)}
             if span!=spans[kind] or raw_type not in allowed[kind] or _u32(data,at+4)!=0xaa:
                 counts['unsupported_expressions']+=1
                 visiting.remove(key)
@@ -261,8 +266,16 @@ def parse(data, root_keys, *, curve_sources=(), max_nodes=1000000, max_depth=64,
                 left_ref,left=child(12,optional=True);right_ref,right=child(16,optional=True)
                 node.update(layout='conditional_references',predicate=pred,predicate_reference=pred_ref,
                     branch_a=left,branch_b=right,branch_a_reference=left_ref,branch_b_reference=right_ref,
-                    selected_branch=None,branch_semantics='unknown; absent branches are not unity')
-            elif kind==38:node.update(layout='two_float32_values',values=_floats(data,at+8,2),meaning='unknown')
+                    selected_branch=None,
+                    branch_semantics='a on predicate true; b on false; failed resolution is not unity')
+            elif kind==37:
+                node.update(layout='context_flag_two_values',values=_floats(data,at+8,2),
+                    predicate_control='any_context_flags_low2_equal_3',
+                    value_order=['predicate_true','predicate_false'],context_meaning='unknown')
+            elif kind==38:
+                node.update(layout='owner_identity_two_values',values=_floats(data,at+8,2),
+                    value_order=['same_owner','different_owner'],owner_meaning='unknown',
+                    selected_value=None)
             elif kind==39:
                 cr=ref(8,256);node.update(layout='curve_reference',curve=curve(cr),curve_reference=cr,input_semantics='unknown')
             elif kind==49:

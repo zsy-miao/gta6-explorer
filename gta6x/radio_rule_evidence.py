@@ -10,6 +10,26 @@ import math
 from .radio_bank_selection import _Work, _input, _u32
 
 
+_OWNER_CONTROL_CATEGORY_KEYS = frozenset((
+    0x83e676b5, 0xa9c580a5, 0xb90d8504, 0xbe28a96b, 0xd74f5bb8,
+    0xdf102503, 0xe78cfc33, 0xed092f33, 0xfd79e36e, 0x00d9f0a2,
+    0x41d8a917, 0x4f39f397, 0x588e8640, 0x6acdaabe, 0x711fd128,
+))
+
+
+def owner_poll_control_flag(category_key):
+    """Measured full-key classifier stored at owner+3ab during setup.
+
+    None explicitly represents a null category pointer. This flag establishes
+    neither station identity, a song/talk distinction nor playback completion.
+    """
+    if category_key is None:
+        return 0
+    if type(category_key) is not int or not 0 <= category_key <= 0xffffffff:
+        raise ValueError('explicit uint32 category key or null pointer required')
+    return int(category_key in _OWNER_CONTROL_CATEGORY_KEYS)
+
+
 def _number(value):
     try:
         if type(value) not in (int,float) or not math.isfinite(value):
@@ -205,6 +225,8 @@ def inspect(data,view,directory,graph,station_bindings=(),*,max_nodes=1000000,_n
             raw_words=[f'0x{word:08x}' for word in raw_words],
             shared_state_lookup=shared_lookup,
             context_state_lookup=_context_lookup_candidate(shared_lookup,work),
+            global_entry_exclusion_mode=(word & 8) >> 3,
+            owner_setup_control_flag_from_key=owner_poll_control_flag(int(key,16)),
             raw_plus24_set_bits=[i for i in range(32) if word&(1<<i)],references=related,
             state_storage='not identified; fields are not interpreted as counters, timestamps, indices or reset rules'))
     roots_by_operator=defaultdict(set)
@@ -253,7 +275,7 @@ def inspect(data,view,directory,graph,station_bindings=(),*,max_nodes=1000000,_n
         summary=dict(summary),nodes=work.used,
         evaluation_implemented=False,
         context_state_storage=dict(status='lookup_path_identified',
-            scope='context-local bucket values; shared fallback ownership unresolved',
+            scope='context-local bucket values; global fallback map belongs to the published radio context',
             timing_update='same bucket-value path for a common receiver',
             runtime_values_extracted=False,clock_units='unknown',count_resets='unresolved'),
         state_semantics='Count/since units, resets, scope and initial state are not established by serialized graph data',
