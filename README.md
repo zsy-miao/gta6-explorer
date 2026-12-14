@@ -203,6 +203,27 @@ labels its origin as undocumented and records the file hash. No external decoder
 is imported and the blob is not distributed with gta6x. Without either complete table source, limited
 fitted observations are used and missing or withdrawn presets are refused.
 
+### Synthetic BCPack interoperability fixtures
+
+The [BCPack fixture pack](tests/data/bcpack_synthetic_v1/README.md) contains
+48 authored inputs covering BC1, BC3, BC4, BC5, BC6H and BC7, paired with exact
+expected BCn output bytes. It includes SHA-256 hashes, codec and size metadata,
+dictionary-entry coverage, reference-decoder identities and MIT reuse terms.
+All fixtures agree byte for byte between `bcpack-rs`, the Python reference
+implementation and Microsoft BCPack.dll 1.2603.3.0 executed under Unicorn
+emulation. No game assets, SDK binaries or raw dictionary files are included.
+
+Verify the pack without game data, an SDK or additional Python packages:
+
+```bash
+python3 tests/data/bcpack_synthetic_v1/verify.py
+python3 -m unittest discover -s tests -p 'test_bcpack_synthetic_v1.py' -v
+```
+
+See the [coverage guide](tests/data/bcpack_synthetic_v1/COVERAGE.md) for individual
+cases and hashes. The pack README describes replay against another decoder and
+reproduction using caller-supplied reference tools.
+
 ### Audio and video
 
 ```bash
